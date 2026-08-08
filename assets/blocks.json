@@ -1,0 +1,93 @@
+{
+  "sun_settings": {
+    "texture": "textures/sun.png",
+    "brightness": 10000.0,
+    "size": 80.0,
+    "position": [120.0, 180.0, 100.0]
+  },
+  "blocks": [
+    {
+      "id": "grass_green",
+      "name": "Grass Block",
+      "is_solid": true,
+      "top_texture": "textures/grass_top.png",
+      "side_base_texture": "textures/dirt.png",
+      "side_overlay_texture": "textures/grass_side_overlay.png",
+      "bottom_texture": "textures/dirt.png",
+      "color_tint": [0.47, 0.74, 0.36],
+      "turns_into_when_covered": "dirt",
+      "can_spread": true,
+      "can_be_covered_by_spread": false
+    },
+    {
+      "id": "dirt",
+      "name": "Dirt",
+      "is_solid": true,
+      "top_texture": "textures/dirt.png",
+      "side_base_texture": "textures/dirt.png",
+      "side_overlay_texture": null,
+      "bottom_texture": "textures/dirt.png",
+      "color_tint": null,
+      "turns_into_when_covered": null,
+      "can_spread": false,
+      "can_be_covered_by_spread": true
+    },
+    {
+      "id": "stone",
+      "name": "Stone",
+      "is_solid": true,
+      "top_texture": "textures/stone.png",
+      "side_base_texture": "textures/stone.png",
+      "side_overlay_texture": null,
+      "bottom_texture": "textures/stone.png",
+      "color_tint": null,
+      "turns_into_when_covered": null,
+      "can_spread": false,
+      "can_be_covered_by_spread": false
+    },
+    {
+      "id": "bedrock",
+      "name": "Bedrock",
+      "is_solid": true,
+      "top_texture": "textures/bedrock.png",
+      "side_base_texture": "textures/bedrock.png",
+      "side_overlay_texture": null,
+      "bottom_texture": "textures/bedrock.png",
+      "color_tint": null,
+      "turns_into_when_covered": null,
+      "can_spread": false,
+      "can_be_covered_by_spread": false
+    },
+    {
+      "id": "log_oak",
+      "name": "Oak Log",
+      "is_solid": true,
+      "top_texture": "textures/oak_log_top.png",
+      "side_base_texture": "textures/oak_log.png",
+      "side_overlay_texture": null,
+      "bottom_texture": "textures/oak_log_top.png",
+      "color_tint": null,
+      "turns_into_when_covered": null,
+      "can_spread": false,
+      "can_be_covered_by_spread": false
+    },
+    {
+  "id": "wood",
+  "name": "Oak Log",
+  "is_solid": true,
+  "top_texture": "textures/oak_log_top.png",
+  "side_base_texture": "textures/oak_log.png",
+  "bottom_texture": "textures/oak_log_top.png"
+    },
+    {
+  "id": "oak_leaves",
+  "name": "Oak Leaves",
+  "is_solid": true,
+  "top_texture": "textures/oak_leaves.png",
+  "side_base_texture": "textures/oak_leaves.png",
+  "bottom_texture": "textures/oak_leaves.png",
+  "color_tint": [0.48, 0.80, 0.23],
+  "can_be_covered_by_spread": false
+}
+  ]
+}

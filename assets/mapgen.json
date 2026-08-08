@@ -1,0 +1,25 @@
+{
+  "generator": "biomes",
+  "terrain_settings": {
+    "base_height": 64,
+    "height_variation": 20.0,
+    "noise_scale": 0.03,
+    "top_block": "grass_green",
+    "dirt_block": "dirt",
+    "dirt_depth": 3,
+    "stone_block": "stone",
+    "bedrock_block": "bedrock"
+  },
+  "biomes": [
+    {
+      "name": "plains",
+      "temperature": 0.5,
+      "humidity": 0.5,
+      "top_block": "grass_green",
+      "height_variation": 12.0
+    }
+  ],
+  "custom_blocks": [
+    { "x": 8, "y": 66, "z": 8, "block_id": "wood" }
+  ]
+}

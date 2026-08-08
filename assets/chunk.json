@@ -1,0 +1,16 @@
+{
+  "chunk_x": 0,
+  "chunk_z": 0,
+  "generator": "procedural",
+  "terrain_settings": {
+    "base_height": 64,
+    "height_variation": 16.0,
+    "noise_scale": 0.05,
+    "top_block": "grass_green",
+    "dirt_block": "dirt",
+    "dirt_depth": 3,
+    "stone_block": "stone",
+    "bedrock_block": "bedrock"
+  },
+  "custom_blocks": []
+}

@@ -1,0 +1,24 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "lldb",
+      "request": "launch",
+      "name": "Debug Voxel Game",
+      "cargo": {
+        "path": "${env:USERPROFILE}\\.cargo\\bin\\cargo.exe",
+        "args": [
+          "build",
+          "--bin=voxel_game",
+          "--package=voxel_game"
+        ],
+        "filter": {
+          "name": "voxel_game",
+          "kind": "bin"
+        }
+      },
+      "args": [],
+      "cwd": "${workspaceFolder}"
+    }
+  ]
+}
