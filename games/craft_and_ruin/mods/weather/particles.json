@@ -1,0 +1,26 @@
+{
+  "particles": [
+    {
+      "id": "rain",
+      "texture": "particles/rain_drop.png",
+      "spawn_rate_per_sec": 120,
+      "lifetime_seconds": 1.5,
+      "size": [0.08, 0.4],
+      "velocity_min": [-0.5, -18.0, -0.5],
+      "velocity_max": [0.5, -22.0, 0.5],
+      "spawn_radius": 24.0,
+      "color": [0.7, 0.8, 1.0, 0.6]
+    },
+    {
+      "id": "snow",
+      "texture": "particles/snowflake.png",
+      "spawn_rate_per_sec": 40,
+      "lifetime_seconds": 4.0,
+      "size": [0.15, 0.15],
+      "velocity_min": [-1.0, -2.5, -1.0],
+      "velocity_max": [1.0, -4.0, 1.0],
+      "spawn_radius": 20.0,
+      "color": [1.0, 1.0, 1.0, 0.85]
+    }
+  ]
+}

@@ -379,6 +379,11 @@ fn sync_hotbar_ui_system(
             if let Some(ref world) = world_opt {
                 if let Some(def) = world.block_map.get(block_id) {
                     image_node.image = asset_server.load(&def.top_texture);
+                    image_node.color = if let Some([r, g, b]) = def.color_tint {
+                        Color::srgb(r, g, b)
+                    } else {
+                        Color::WHITE
+                    };
                     *visibility = Visibility::Visible;
                     updated = true;
                 }
@@ -406,6 +411,12 @@ fn populate_creative_inventory_system(
         if let Ok(grid_entity) = grid_query.get_single() {
             commands.entity(grid_entity).with_children(|parent| {
                 for (block_id, def) in world.block_map.iter() {
+                    let item_color = if let Some([r, g, b]) = def.color_tint {
+                        Color::srgb(r, g, b)
+                    } else {
+                        Color::WHITE
+                    };
+
                     parent
                         .spawn((
                             Button,
@@ -425,7 +436,11 @@ fn populate_creative_inventory_system(
                         ))
                         .with_children(|slot| {
                             slot.spawn((
-                                ImageNode::new(asset_server.load(&def.top_texture)),
+                                ImageNode {
+                                    image: asset_server.load(&def.top_texture),
+                                    color: item_color,
+                                    ..default()
+                                },
                                 Node {
                                     width: Val::Px(32.0),
                                     height: Val::Px(32.0),

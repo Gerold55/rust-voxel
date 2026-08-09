@@ -73,11 +73,11 @@
     },
     {
   "id": "wood",
-  "name": "Oak Log",
+  "name": "Oak Planks",
   "is_solid": true,
-  "top_texture": "textures/oak_log_top.png",
-  "side_base_texture": "textures/oak_log.png",
-  "bottom_texture": "textures/oak_log_top.png"
+  "top_texture": "textures/oak_planks.png",
+  "side_base_texture": "textures/oak_planks.png",
+  "bottom_texture": "textures/oak_planks.png"
     },
     {
   "id": "oak_leaves",
@@ -88,6 +88,14 @@
   "bottom_texture": "textures/oak_leaves.png",
   "color_tint": [0.48, 0.80, 0.23],
   "can_be_covered_by_spread": false
+},
+{
+  "id": "glass",
+  "name": "Glass",
+  "is_solid": false,
+  "top_texture": "textures/glass.png",
+  "side_base_texture": "textures/glass.png",
+  "bottom_texture": "textures/glass.png"
 }
   ]
 }

@@ -1,0 +1,7 @@
+{
+  "id": "weather",
+  "name": "Craft & Ruin Weather & Day Cycle",
+  "version": "1.0.0",
+  "description": "Adds dynamic day/night cycles, sun orbital paths, and atmospheric weather states.",
+  "dependencies": []
+}

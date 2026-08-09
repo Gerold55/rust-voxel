@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "id": "oak_tree",
+      "spawn_chance": 0.35,
+      "valid_ground_blocks": ["grass_green", "dirt"],
+      "trunk_block": "log_oak",
+      "leaf_block": "oak_leaves",
+      "min_height": 5,
+      "max_height": 8,
+      "leaf_radius": 2
+    }
+  ]
+}
