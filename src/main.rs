@@ -12,15 +12,19 @@ use block::{
 };
 use player::Player;
 use model_loader::ModelLoaderPlugin;
-use weather_mod::WeatherModPlugin; // Cleaned up import
+use weather_mod::WeatherModPlugin;
 use bevy::{
+    asset::io::file::FileAssetReader,
+    asset::io::AssetSource,
     log::LogPlugin,
+    pbr::{DistanceFog, FogFalloff},
     prelude::*,
     render::{
         settings::{Backends, WgpuSettings},
         RenderPlugin,
     },
 };
+use rand::Rng;
 use serde::{Deserialize, Serialize};
 use std::{collections::{HashMap, HashSet}, fs, path::PathBuf};
 
@@ -51,6 +55,32 @@ pub struct BiomeDefinition {
     pub height_variation: f32,
 }
 
+#[derive(Deserialize)]
+pub struct BiomesConfigFile {
+    pub biomes: Vec<BiomeDefinition>,
+}
+
+#[derive(Resource, Debug, Clone, Serialize, Deserialize)]
+pub struct AtmosphereConfig {
+    pub day_sky_color: [f32; 3],
+    pub night_sky_color: [f32; 3],
+    pub star_color: [f32; 3],
+    pub fog_start: f32,
+    pub fog_end: f32,
+}
+
+impl Default for AtmosphereConfig {
+    fn default() -> Self {
+        Self {
+            day_sky_color: [0.46, 0.66, 0.96],    // Vibrant Minecraft blue
+            night_sky_color: [0.03, 0.04, 0.08],  // Readable deep night sky
+            star_color: [1.0, 1.0, 1.0],
+            fog_start: 120.0,
+            fog_end: 220.0,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CustomBlockPlacement {
     pub x: usize,
@@ -74,11 +104,38 @@ pub struct WaterAnimation {
     pub total_frames: usize,
 }
 
+#[derive(Resource)]
+pub struct DayNightCycle {
+    pub time: f32, // 0.0 = Noon, 0.5 = Sunset, 0.75 = Midnight
+    pub speed: f32,
+}
+
+impl Default for DayNightCycle {
+    fn default() -> Self {
+        Self {
+            time: 0.0,
+            speed: 0.005,
+        }
+    }
+}
+
+#[derive(Component)]
+pub struct SunLight;
+
+#[derive(Component)]
+pub struct Starfield;
+
+#[derive(Component)]
+pub struct StarMaterialMarker;
+
 #[derive(Component)]
 pub struct WaterMeshEntity;
 
 #[derive(Component)]
 pub struct CloudLayer;
+
+#[derive(Component)]
+pub struct CloudMaterialMarker;
 
 pub struct ActiveGame {
     pub name: String,
@@ -94,11 +151,38 @@ impl ActiveGame {
         }
     }
 
+    pub fn load_atmosphere_config(&self) -> AtmosphereConfig {
+        let mods_dir = self.root_path.join("mods");
+        if mods_dir.exists() {
+            if let Ok(entries) = fs::read_dir(&mods_dir) {
+                for entry in entries.flatten() {
+                    let mod_path = entry.path();
+                    if mod_path.is_dir() {
+                        let atmos_file = mod_path.join("atmosphere.json");
+                        if atmos_file.exists() {
+                            if let Ok(content) = fs::read_to_string(&atmos_file) {
+                                if let Ok(config) = serde_json::from_str::<AtmosphereConfig>(&content) {
+                                    println!(
+                                        "[Atmosphere Loader] Loaded custom atmosphere from mod: {:?}",
+                                        entry.file_name()
+                                    );
+                                    return config;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        println!("[Atmosphere Loader] No mod atmosphere.json found. Using fallback defaults.");
+        AtmosphereConfig::default()
+    }
+
     pub fn load_all_blocks(&self) -> (HashMap<String, BlockDefinition>, SunSettings) {
         let mut combined_blocks = HashMap::new();
         let mut sun_settings = SunSettings {
             position: [8.0, 100.0, 8.0],
-            brightness: 10000.0,
+            brightness: 12000.0,
             size: 10.0,
             texture: "sun.png".to_string(),
         };
@@ -128,17 +212,15 @@ impl ActiveGame {
                     }
                 }
             }
-        } else {
-            if let Ok(content) = fs::read_to_string("assets/blocks.json") {
-                if let Ok(config) = serde_json::from_str::<ConfigFile>(&content) {
-                    if let Some(blocks) = config.blocks {
-                        for def in blocks {
-                            combined_blocks.insert(def.id.clone(), def);
-                        }
+        } else if let Ok(content) = fs::read_to_string("assets/blocks.json") {
+            if let Ok(config) = serde_json::from_str::<ConfigFile>(&content) {
+                if let Some(blocks) = config.blocks {
+                    for def in blocks {
+                        combined_blocks.insert(def.id.clone(), def);
                     }
-                    if let Some(sun) = config.sun_settings {
-                        sun_settings = sun;
-                    }
+                }
+                if let Some(sun) = config.sun_settings {
+                    sun_settings = sun;
                 }
             }
         }
@@ -166,11 +248,58 @@ impl ActiveGame {
         }
         structures
     }
+
+    pub fn load_all_biomes(&self) -> Vec<BiomeDefinition> {
+        let mut biomes = Vec::new();
+        let mods_dir = self.root_path.join("mods");
+
+        if mods_dir.exists() {
+            if let Ok(entries) = fs::read_dir(&mods_dir) {
+                for entry in entries.flatten() {
+                    let mod_path = entry.path();
+                    if mod_path.is_dir() {
+                        let biome_file = mod_path.join("biomes.json");
+                        if biome_file.exists() {
+                            if let Ok(content) = fs::read_to_string(&biome_file) {
+                                if let Ok(config) = serde_json::from_str::<BiomesConfigFile>(&content) {
+                                    println!(
+                                        "[Biome Loader] Loaded {} biomes from mod: {:?}",
+                                        config.biomes.len(),
+                                        entry.file_name()
+                                    );
+                                    biomes.extend(config.biomes);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if biomes.is_empty() {
+            biomes.push(BiomeDefinition {
+                name: "Plains".to_string(),
+                temperature: 0.5,
+                humidity: 0.5,
+                top_block: "grass".to_string(),
+                height_variation: 16.0,
+            });
+        }
+
+        biomes
+    }
 }
 
 fn main() {
     App::new()
-        .insert_resource(ClearColor(Color::srgb(0.45, 0.70, 1.0)))
+        .register_asset_source(
+            "games",
+            AssetSource::build().with_reader(|| {
+                Box::new(FileAssetReader::new("games"))
+            }),
+        )
+        .init_resource::<DayNightCycle>()
+        .insert_resource(ClearColor(Color::srgb(0.46, 0.66, 0.96)))
         .insert_resource(WaterAnimation {
             timer: Timer::from_seconds(0.12, TimerMode::Repeating),
             current_frame: 0,
@@ -198,28 +327,47 @@ fn main() {
             ModelLoaderPlugin,
             WeatherModPlugin,
         ))
-        .add_systems(Startup, (setup, spawn_clouds))
+        .add_systems(Startup, (setup, spawn_clouds, spawn_starfield))
         .add_systems(
             Update,
             (
-                (grass_tick_system, incremental_chunk_mesh_system, move_clouds_system),
-                (animate_water_uvs_system, chunk_io_receiver_system, chunk_stream_system),
+                day_night_cycle_system,
+                grass_tick_system,
+                incremental_chunk_mesh_system,
+                move_clouds_system,
+                animate_water_uvs_system,
+                chunk_io_receiver_system,
+                chunk_stream_system,
             ),
         )
         .run();
 }
 
-fn setup(
-    mut commands: Commands,
-) {
+fn setup(mut commands: Commands) {
+    let game = ActiveGame::new("craft_and_ruin");
+    let atmos_config = game.load_atmosphere_config();
+
     commands.insert_resource(AmbientLight {
-        color: Color::WHITE,
-        brightness: 1200.0,
+        color: Color::srgb(0.70, 0.82, 1.0),
+        brightness: 800.0,
     });
 
-    let game = ActiveGame::new("craft_and_ruin");
+    commands.spawn((
+        SunLight,
+        DirectionalLight {
+            color: Color::srgb(1.0, 0.97, 0.88),
+            illuminance: 12000.0,
+            shadows_enabled: false,
+            ..default()
+        },
+        Transform::from_xyz(60.0, 140.0, 40.0).looking_at(Vec3::ZERO, Vec3::Y),
+    ));
+
     let (block_map, _) = game.load_all_blocks();
     let loaded_structures = game.load_all_structures();
+    let loaded_biomes = game.load_all_biomes();
+
+    commands.insert_resource(atmos_config);
 
     let world_io = chunk_saving::WorldIoSystem::new();
     commands.insert_resource(world_io);
@@ -241,11 +389,153 @@ fn setup(
         chunks,
         block_map,
         structures: loaded_structures,
+        biomes: loaded_biomes,
         modified_chunks,
         ..default()
     };
 
     commands.insert_resource(world);
+}
+
+fn day_night_cycle_system(
+    time: Res<Time>,
+    atmos: Res<AtmosphereConfig>,
+    mut cycle: ResMut<DayNightCycle>,
+    mut clear_color: ResMut<ClearColor>,
+    mut ambient_light: ResMut<AmbientLight>,
+    mut sun_query: Query<(&mut Transform, &mut DirectionalLight), (With<SunLight>, Without<Player>)>,
+    mut fog_query: Query<&mut DistanceFog, With<Camera3d>>,
+    star_query: Query<
+        (&MeshMaterial3d<StandardMaterial>, &Transform),
+        (With<StarMaterialMarker>, Without<SunLight>, Without<Player>, Without<CloudMaterialMarker>),
+    >,
+    cloud_query: Query<
+        &MeshMaterial3d<StandardMaterial>,
+        (With<CloudMaterialMarker>, Without<SunLight>, Without<Player>, Without<StarMaterialMarker>),
+    >,
+    player_query: Query<&Transform, (With<Player>, Without<SunLight>)>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    cycle.time = (cycle.time + time.delta_secs() * cycle.speed) % 1.0;
+
+    let sun_angle = cycle.time * std::f32::consts::TAU;
+    let sun_height = sun_angle.cos();
+
+    // Daylight smooth intensity (1.0 = Noon, 0.0 = Night)
+    let daylight = (sun_height * 2.0).clamp(0.0, 1.0);
+
+    // Dynamic sky color transition
+    let day_sky = Vec3::from_slice(&atmos.day_sky_color);
+    let night_sky = Vec3::from_slice(&atmos.night_sky_color);
+    let current_sky_vec = Vec3::lerp(night_sky, day_sky, daylight);
+    let current_sky_color = Color::srgb(current_sky_vec.x, current_sky_vec.y, current_sky_vec.z);
+
+    clear_color.0 = current_sky_color;
+
+    // Rotate Sun and fade sun light
+    if let Ok((mut sun_transform, mut sun_light)) = sun_query.get_single_mut() {
+        let radius = 150.0;
+        let sun_x = sun_angle.sin() * radius;
+        let sun_y = sun_angle.cos() * radius;
+        sun_transform.translation = Vec3::new(sun_x, sun_y, 40.0);
+        sun_transform.look_at(Vec3::ZERO, Vec3::Y);
+
+        sun_light.illuminance = 12000.0 * daylight;
+    }
+
+    // Baseline ambient light raised to 120.0 so night is readable
+    ambient_light.brightness = 120.0 + (680.0 * daylight);
+    ambient_light.color = Color::srgb(
+        0.25 + (0.45 * daylight),
+        0.28 + (0.52 * daylight),
+        0.40 + (0.60 * daylight),
+    );
+
+    // Distance fog fades dark alongside the sky
+    for mut fog in fog_query.iter_mut() {
+        fog.color = current_sky_color;
+        fog.falloff = FogFalloff::Linear {
+            start: atmos.fog_start,
+            end: atmos.fog_end,
+        };
+    }
+
+    // Clouds darken dynamically as night falls
+    if let Ok(cloud_mat_handle) = cloud_query.get_single() {
+        if let Some(mat) = materials.get_mut(&cloud_mat_handle.0) {
+            let cloud_brightness = 0.18 + (0.82 * daylight);
+            mat.base_color = Color::srgb(
+                cloud_brightness,
+                cloud_brightness * 0.98,
+                cloud_brightness * 1.05,
+            );
+        }
+    }
+
+    // Starfield Visibility
+    if let Ok(_player_transform) = player_query.get_single() {
+        if let Ok((star_mat_handle, _)) = star_query.get_single() {
+            if let Some(mat) = materials.get_mut(&star_mat_handle.0) {
+                let star_alpha = (1.0 - (daylight * 5.0)).clamp(0.0, 1.0);
+                mat.base_color = Color::srgba(
+                    atmos.star_color[0],
+                    atmos.star_color[1],
+                    atmos.star_color[2],
+                    star_alpha,
+                );
+            }
+        }
+    }
+}
+
+fn spawn_starfield(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    let star_count = 800;
+    let mut builder = QuadMeshBuilder::default();
+    let mut rng = rand::thread_rng();
+
+    for _ in 0..star_count {
+        let theta = rng.gen_range(0.0..std::f32::consts::TAU);
+        let phi = rng.gen_range(0.1..std::f32::consts::FRAC_PI_2);
+        let dist = 180.0;
+
+        let x = dist * phi.sin() * theta.cos();
+        let y = dist * phi.cos();
+        let z = dist * phi.sin() * theta.sin();
+
+        let star_pos = Vec3::new(x, y, z);
+        let size = rng.gen_range(0.08..0.22); // Fine point stars
+
+        let quad = [
+            [star_pos.x - size, star_pos.y + size, star_pos.z],
+            [star_pos.x + size, star_pos.y + size, star_pos.z],
+            [star_pos.x + size, star_pos.y - size, star_pos.z],
+            [star_pos.x - size, star_pos.y - size, star_pos.z],
+        ];
+
+        let normal = -star_pos.normalize();
+        builder.add_quad(quad, normal.to_array(), [1.0, 1.0, 1.0, 1.0]);
+    }
+
+    let star_material = materials.add(StandardMaterial {
+        base_color: Color::srgba(1.0, 1.0, 1.0, 0.0),
+        alpha_mode: AlphaMode::Blend,
+        unlit: true,
+        fog_enabled: false,
+        cull_mode: None,
+        ..default()
+    });
+
+    commands.spawn((
+        Starfield,
+        StarMaterialMarker,
+        Mesh3d(meshes.add(builder.build())),
+        MeshMaterial3d(star_material),
+        Transform::default(),
+    ));
 }
 
 fn chunk_io_receiver_system(
@@ -355,19 +645,28 @@ fn spawn_clouds(
             let min_y = CLOUD_HEIGHT;
             let max_y = CLOUD_HEIGHT + CLOUD_THICKNESS;
 
+            let white = [1.0, 1.0, 1.0, 1.0];
+
+            // Top Face
             cloud_builder.add_quad(
                 [[min_x, max_y, max_z], [max_x, max_y, max_z], [max_x, max_y, min_z], [min_x, max_y, min_z]],
                 [0.0, 1.0, 0.0],
+                white,
             );
+
+            // Bottom Face
             cloud_builder.add_quad(
                 [[min_x, min_y, min_z], [max_x, min_y, min_z], [max_x, min_y, max_z], [min_x, min_y, max_z]],
                 [0.0, -1.0, 0.0],
+                white,
             );
 
+            // Side Faces
             if cx + 1 >= CLOUD_GRID_SIZE || !cloud_grid[cx + 1][cz] {
                 cloud_builder.add_quad(
                     [[max_x, min_y, max_z], [max_x, min_y, min_z], [max_x, max_y, min_z], [max_x, max_y, max_z]],
                     [1.0, 0.0, 0.0],
+                    white,
                 );
             }
 
@@ -375,13 +674,15 @@ fn spawn_clouds(
                 cloud_builder.add_quad(
                     [[min_x, min_y, min_z], [min_x, min_y, max_z], [min_x, max_y, max_z], [min_x, max_y, min_z]],
                     [-1.0, 0.0, 0.0],
+                    white,
                 );
             }
 
             if cz + 1 >= CLOUD_GRID_SIZE || !cloud_grid[cx][cz + 1] {
                 cloud_builder.add_quad(
-                    [[min_x, min_y, max_z], [max_x, min_y, max_z], [max_x, max_y, max_z], [max_x, max_y, max_z]],
+                    [[min_x, min_y, max_z], [max_x, min_y, max_z], [max_x, max_y, max_z], [min_x, max_y, max_z]],
                     [0.0, 0.0, 1.0],
+                    white,
                 );
             }
 
@@ -389,22 +690,24 @@ fn spawn_clouds(
                 cloud_builder.add_quad(
                     [[max_x, min_y, min_z], [min_x, min_y, min_z], [min_x, max_y, min_z], [max_x, max_y, min_z]],
                     [0.0, 0.0, -1.0],
+                    white,
                 );
             }
         }
     }
 
     let cloud_material = materials.add(StandardMaterial {
-        base_color: Color::srgb(2.5, 2.5, 2.5),
-        alpha_mode: AlphaMode::Blend,
+        base_color: Color::WHITE,
+        alpha_mode: AlphaMode::Opaque,
         unlit: true,
-        cull_mode: None,
         fog_enabled: false,
+        cull_mode: None,
         ..default()
     });
 
     commands.spawn((
         CloudLayer,
+        CloudMaterialMarker,
         Mesh3d(meshes.add(cloud_builder.build())),
         MeshMaterial3d(cloud_material),
         Transform::from_xyz(0.0, 0.0, 0.0),

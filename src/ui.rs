@@ -3,33 +3,36 @@ use bevy::{
     prelude::*,
     window::CursorGrabMode,
 };
-use crate::{player::Player, ChunkWorld};
+use crate::{
+    block::{resolve_block_texture_path, ChunkWorld},
+    player::Player,
+};
 
 pub struct UiPlugin;
 
 impl Plugin for UiPlugin {
     fn build(&self, app: &mut App) {
         app.init_state::<GameState>()
-           .insert_resource(HotbarSelection::default())
-           .add_systems(
-               Startup,
-               (spawn_fps_counter, spawn_debug_overlay, spawn_ui_menus, spawn_hotbar_ui),
-           )
-           .add_systems(
-               Update,
-               (
-                   update_fps_system,
-                   update_debug_overlay_system,
-                   toggle_debug_overlay_system,
-                   toggle_pause_and_inventory_system,
-                   button_interaction_system,
-                   hotbar_selection_system,
-                   sync_menu_visibility_system,
-                   sync_hotbar_ui_system,
-                   creative_slot_click_system,
-                   populate_creative_inventory_system,
-               ),
-           );
+            .insert_resource(HotbarSelection::default())
+            .add_systems(
+                Startup,
+                (spawn_fps_counter, spawn_debug_overlay, spawn_ui_menus, spawn_hotbar_ui),
+            )
+            .add_systems(
+                Update,
+                (
+                    update_fps_system,
+                    update_debug_overlay_system,
+                    toggle_debug_overlay_system,
+                    toggle_pause_and_inventory_system,
+                    button_interaction_system,
+                    hotbar_selection_system,
+                    sync_menu_visibility_system,
+                    sync_hotbar_ui_system,
+                    creative_slot_click_system,
+                    populate_creative_inventory_system,
+                ),
+            );
     }
 }
 
@@ -61,7 +64,9 @@ impl Default for HotbarSelection {
                 Some("dirt".to_string()),
                 Some("stone".to_string()),
                 Some("bedrock".to_string()),
-                None, None, None, None, None,
+                Some("spruce_planks".to_string()),
+                Some("sand".to_string()),
+                None, None, None,
             ],
         }
     }
@@ -378,7 +383,8 @@ fn sync_hotbar_ui_system(
         if let Some(ref block_id) = hotbar.slots[slot_idx] {
             if let Some(ref world) = world_opt {
                 if let Some(def) = world.block_map.get(block_id) {
-                    image_node.image = asset_server.load(&def.top_texture);
+                    let resolved_texture_path = resolve_block_texture_path(&def.top_texture);
+                    image_node.image = asset_server.load(resolved_texture_path);
                     image_node.color = if let Some([r, g, b]) = def.color_tint {
                         Color::srgb(r, g, b)
                     } else {
@@ -417,6 +423,8 @@ fn populate_creative_inventory_system(
                         Color::WHITE
                     };
 
+                    let resolved_texture_path = resolve_block_texture_path(&def.top_texture);
+
                     parent
                         .spawn((
                             Button,
@@ -437,7 +445,7 @@ fn populate_creative_inventory_system(
                         .with_children(|slot| {
                             slot.spawn((
                                 ImageNode {
-                                    image: asset_server.load(&def.top_texture),
+                                    image: asset_server.load(resolved_texture_path),
                                     color: item_color,
                                     ..default()
                                 },

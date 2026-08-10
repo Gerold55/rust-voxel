@@ -83,19 +83,64 @@
   "id": "oak_leaves",
   "name": "Oak Leaves",
   "is_solid": true,
+  "is_transparent": true,
+  "double_sided": true,
   "top_texture": "textures/oak_leaves.png",
   "side_base_texture": "textures/oak_leaves.png",
   "bottom_texture": "textures/oak_leaves.png",
   "color_tint": [0.48, 0.80, 0.23],
   "can_be_covered_by_spread": false
 },
+    {
+      "id": "log_spruce",
+      "name": "Spruce Log",
+      "is_solid": true,
+      "top_texture": "textures/spruce_log_top.png",
+      "side_base_texture": "textures/spruce_log.png",
+      "side_overlay_texture": null,
+      "bottom_texture": "textures/spruce_log_top.png",
+      "color_tint": null,
+      "turns_into_when_covered": null,
+      "can_spread": false,
+      "can_be_covered_by_spread": false
+    },
+    {
+  "id": "wood_spruce",
+  "name": "Spruce Planks",
+  "is_solid": true,
+  "top_texture": "textures/spruce_planks.png",
+  "side_base_texture": "textures/spruce_planks.png",
+  "bottom_texture": "textures/spruce_planks.png"
+    },
+    {
+    "id": "spruce_leaves",
+    "name": "Spruce Leaves",
+    "is_solid": true,
+    "is_transparent": true,
+    "double_sided": true,
+    "alpha_mask": 0.4,
+    "top_texture": "spruce_leaves.png",
+    "side_base_texture": "spruce_leaves.png",
+    "bottom_texture": "spruce_leaves.png",
+    "color_tint": [0.28, 0.52, 0.32]
+},
 {
   "id": "glass",
   "name": "Glass",
   "is_solid": false,
+  "is_transparent": true,
+  "double_sided": false,
   "top_texture": "textures/glass.png",
   "side_base_texture": "textures/glass.png",
   "bottom_texture": "textures/glass.png"
+},
+{
+  "id": "sand",
+  "name": "Sand",
+  "is_solid": true,
+  "top_texture": "textures/sand.png",
+  "side_base_texture": "textures/sand.png",
+  "bottom_texture": "textures/sand.png"
 }
   ]
 }

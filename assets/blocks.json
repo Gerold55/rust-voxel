@@ -7,17 +7,14 @@
   },
   "blocks": [
     {
-      "id": "grass_green",
+      "id": "grass",
       "name": "Grass Block",
       "is_solid": true,
-      "top_texture": "textures/grass_top.png",
-      "side_base_texture": "textures/dirt.png",
-      "side_overlay_texture": "textures/grass_side_overlay.png",
-      "bottom_texture": "textures/dirt.png",
-      "color_tint": [0.47, 0.74, 0.36],
-      "turns_into_when_covered": "dirt",
-      "can_spread": true,
-      "can_be_covered_by_spread": false
+      "top_texture": "grass_top.png",
+      "side_base_texture": "dirt.png",
+      "side_overlay_texture": "grass_side_overlay.png",
+      "bottom_texture": "dirt.png",
+      "color_tint": [0.42, 0.72, 0.28]
     },
     {
       "id": "dirt",
@@ -96,6 +93,19 @@
   "top_texture": "textures/glass.png",
   "side_base_texture": "textures/glass.png",
   "bottom_texture": "textures/glass.png"
-}
+},
+{
+      "id": "cactus",
+      "name": "Cactus",
+      "is_solid": true,
+      "top_texture": "textures/cactus_top.png",
+      "side_base_texture": "textures/cactus_side.png",
+      "side_overlay_texture": null,
+      "bottom_texture": "textures/cactus_top.png",
+      "color_tint": null,
+      "turns_into_when_covered": null,
+      "can_spread": false,
+      "can_be_covered_by_spread": false
+    }
   ]
 }

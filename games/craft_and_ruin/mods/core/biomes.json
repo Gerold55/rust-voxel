@@ -1,0 +1,43 @@
+{
+  "biomes": [
+    {
+      "id": "plains",
+      "name": "Plains",
+      "temperature": 0.5,
+      "humidity": 0.5,
+      "top_block": "grass",
+      "dirt_block": "dirt",
+      "stone_block": "stone",
+      "height_variation": 12.0,
+      "base_height": 60,
+      "tree_density": 0.005,
+      "valid_structures": ["oak_tree"]
+    },
+    {
+      "id": "desert",
+      "name": "Desert",
+      "temperature": 0.9,
+      "humidity": 0.1,
+      "top_block": "sand",
+      "dirt_block": "sand",
+      "stone_block": "sandstone",
+      "height_variation": 8.0,
+      "base_height": 58,
+      "tree_density": 0.001,
+      "valid_structures": ["cactus"]
+    },
+    {
+      "id": "taiga",
+      "name": "Taiga",
+      "temperature": 0.2,
+      "humidity": 0.7,
+      "top_block": "grass",
+      "dirt_block": "dirt",
+      "stone_block": "stone",
+      "height_variation": 28.0,
+      "base_height": 66,
+      "tree_density": 0.04,
+      "valid_structures": ["spruce_tree"]
+    }
+  ]
+}

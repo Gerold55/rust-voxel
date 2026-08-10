@@ -28,6 +28,9 @@ pub struct BlockDefinition {
     pub id: String,
     pub name: String,
     pub is_solid: bool,
+    pub is_transparent: Option<bool>,
+    pub double_sided: Option<bool>,
+    pub alpha_mask: Option<f32>,
     pub top_texture: String,
     pub side_base_texture: String,
     pub side_overlay_texture: Option<String>,
@@ -118,10 +121,20 @@ impl ChunkWorld {
 
     pub fn is_solid(&self, world_x: i32, world_y: i32, world_z: i32) -> bool {
         let block_id = self.get_block(world_x, world_y, world_z);
-        if block_id == "air" || block_id == "oak_leaves" || block_id == "glass_pane" {
+        if block_id == "air" {
             return false;
         }
         self.block_map.get(&block_id).map_or(false, |def| def.is_solid)
+    }
+
+    pub fn is_opaque(&self, world_x: i32, world_y: i32, world_z: i32) -> bool {
+        let block_id = self.get_block(world_x, world_y, world_z);
+        if block_id == "air" {
+            return false;
+        }
+        self.block_map.get(&block_id).map_or(false, |def| {
+            def.is_solid && !def.is_transparent.unwrap_or(false)
+        })
     }
 
     pub fn tick_random_blocks(&mut self, sample_count: usize) {
@@ -176,6 +189,37 @@ pub fn grass_tick_system(time: Res<Time>, mut timer: Local<f32>, mut world: ResM
     if *timer >= 1.5 {
         *timer = 0.0;
         world.tick_random_blocks(12);
+    }
+}
+
+pub fn resolve_block_texture_path(path: &str) -> String {
+    if path.contains("://") {
+        return path.to_string();
+    }
+
+    let cleaned = path.replace('\\', "/");
+    let trimmed = cleaned.trim_start_matches('/');
+
+    let file_name = if trimmed.starts_with("games/") {
+        return format!("games://{}", &trimmed[6..]);
+    } else if trimmed.starts_with("textures/") {
+        &trimmed[9..]
+    } else {
+        trimmed
+    };
+
+    format!("games://craft_and_ruin/mods/core/textures/{}", file_name)
+}
+
+pub fn get_block_tint(def: &BlockDefinition, block_id: &str) -> Color {
+    if let Some([r, g, b]) = def.color_tint {
+        Color::srgb(r, g, b)
+    } else if block_id.contains("leaves") {
+        Color::srgb(0.28, 0.52, 0.32)
+    } else if block_id == "grass" {
+        Color::srgb(0.42, 0.72, 0.28)
+    } else {
+        Color::WHITE
     }
 }
 
@@ -236,35 +280,48 @@ pub fn incremental_chunk_mesh_system(
                         let fz = wz as f32;
                         let size = 1.0;
 
+                        // Per-face directional shading multipliers
                         let faces = [
-                            ((0, 1, 0), [[fx, fy + size, fz], [fx, fy + size, fz + size], [fx + size, fy + size, fz + size], [fx + size, fy + size, fz]], [0.0, 1.0, 0.0], 0),
-                            ((0, -1, 0), [[fx, fy, fz + size], [fx, fy, fz], [fx + size, fy, fz], [fx + size, fy, fz + size]], [0.0, -1.0, 0.0], 1),
-                            ((0, 0, 1), [[fx, fy, fz + size], [fx + size, fy, fz + size], [fx + size, fy + size, fz + size], [fx, fy + size, fz + size]], [0.0, 0.0, 1.0], 2),
-                            ((0, 0, -1), [[fx + size, fy, fz], [fx, fy, fz], [fx, fy + size, fz], [fx + size, fy + size, fz]], [0.0, 0.0, -1.0], 2),
-                            ((1, 0, 0), [[fx + size, fy, fz + size], [fx + size, fy, fz], [fx + size, fy + size, fz], [fx + size, fy + size, fz + size]], [1.0, 0.0, 0.0], 2),
-                            ((-1, 0, 0), [[fx, fy, fz], [fx, fy, fz + size], [fx, fy + size, fz + size], [fx, fy + size, fz]], [-1.0, 0.0, 0.0], 2),
+                            // Top Face (0)
+                            ((0, 1, 0), [[fx, fy + size, fz + size], [fx + size, fy + size, fz + size], [fx + size, fy + size, fz], [fx, fy + size, fz]], [0.0, 1.0, 0.0], 0, [1.0, 1.0, 1.0, 1.0]),
+                            // Bottom Face (1)
+                            ((0, -1, 0), [[fx, fy, fz], [fx + size, fy, fz], [fx + size, fy, fz + size], [fx, fy, fz + size]], [0.0, -1.0, 0.0], 1, [0.5, 0.5, 0.5, 1.0]),
+                            // South Face (+Z)
+                            ((0, 0, 1), [[fx, fy, fz + size], [fx + size, fy, fz + size], [fx + size, fy + size, fz + size], [fx, fy + size, fz + size]], [0.0, 0.0, 1.0], 2, [0.8, 0.8, 0.8, 1.0]),
+                            // North Face (-Z)
+                            ((0, 0, -1), [[fx + size, fy, fz], [fx, fy, fz], [fx, fy + size, fz], [fx + size, fy + size, fz]], [0.0, 0.0, -1.0], 2, [0.8, 0.8, 0.8, 1.0]),
+                            // East Face (+X)
+                            ((1, 0, 0), [[fx + size, fy, fz + size], [fx + size, fy, fz], [fx + size, fy + size, fz], [fx + size, fy + size, fz + size]], [1.0, 0.0, 0.0], 2, [0.65, 0.65, 0.65, 1.0]),
+                            // West Face (-X)
+                            ((-1, 0, 0), [[fx, fy, fz], [fx, fy, fz + size], [fx, fy + size, fz + size], [fx, fy + size, fz]], [-1.0, 0.0, 0.0], 2, [0.65, 0.65, 0.65, 1.0]),
                         ];
 
-                        for ((dx, dy, dz), quad, normal, face_dir) in faces {
+                        for ((dx, dy, dz), quad, normal, face_dir, face_color) in faces {
                             let neighbor_id = world.get_block(wx + dx, wy + dy, wz + dz);
-                            
-                            let should_render = if block_id == "oak_leaves" {
-                                neighbor_id == "air"
+                            let is_curr_transparent = def.is_transparent.unwrap_or(false);
+                            let is_curr_leaf = block_id.contains("leaves");
+
+                            let should_render = if is_curr_transparent || is_curr_leaf {
+                                if neighbor_id == *block_id || (is_curr_leaf && neighbor_id.contains("leaves")) {
+                                    false
+                                } else {
+                                    !world.is_opaque(wx + dx, wy + dy, wz + dz)
+                                }
                             } else {
-                                !world.is_solid(wx + dx, wy + dy, wz + dz)
+                                !world.is_opaque(wx + dx, wy + dy, wz + dz)
                             };
 
                             if should_render {
-                                let has_unique_top = def.top_texture != def.side_base_texture || def.color_tint.is_some();
+                                let has_unique_top = def.top_texture != def.side_base_texture;
 
                                 if face_dir == 0 && has_unique_top {
-                                    top_mesh_builders.entry(block_id.clone()).or_default().add_quad(quad, normal);
+                                    top_mesh_builders.entry(block_id.clone()).or_default().add_quad(quad, normal, face_color);
                                 } else {
-                                    base_mesh_builders.entry(block_id.clone()).or_default().add_quad(quad, normal);
-                                }
+                                    base_mesh_builders.entry(block_id.clone()).or_default().add_quad(quad, normal, face_color);
 
-                                if face_dir == 2 && def.side_overlay_texture.is_some() {
-                                    overlay_mesh_builders.entry(block_id.clone()).or_default().add_quad(quad, normal);
+                                    if face_dir == 2 && def.side_overlay_texture.is_some() {
+                                        overlay_mesh_builders.entry(block_id.clone()).or_default().add_quad(quad, normal, face_color);
+                                    }
                                 }
                             }
                         }
@@ -276,45 +333,42 @@ pub fn incremental_chunk_mesh_system(
             let max_bounds = min_bounds + Vec3::new(CHUNK_X as f32, CHUNK_Y as f32, CHUNK_Z as f32);
             let aabb = Aabb::from_min_max(min_bounds, max_bounds);
 
+            // 1. Build Base Mesh
             for (block_id, builder) in base_mesh_builders {
                 if let Some(def) = world.block_map.get(&block_id) {
-                    let base_tint = if let Some([r, g, b]) = def.color_tint { Color::srgb(r, g, b) } else { Color::WHITE };
-                    let alpha_mode = if block_id == "oak_leaves" { AlphaMode::Mask(0.5) } else { AlphaMode::Opaque };
-                    let cull_mode = if block_id == "oak_leaves" { None } else { Some(bevy::render::render_resource::Face::Back) };
+                    let is_leaf = block_id.contains("leaves");
+                    let is_transparent = def.is_transparent.unwrap_or(false) || is_leaf;
+                    let is_double_sided = def.double_sided.unwrap_or(false) || is_leaf;
+                    let has_overlay = def.side_overlay_texture.is_some();
+
+                    let base_tint = if is_leaf {
+                        get_block_tint(def, &block_id)
+                    } else if has_overlay {
+                        Color::WHITE
+                    } else {
+                        get_block_tint(def, &block_id)
+                    };
+
+                    let alpha_mode = if let Some(cutoff) = def.alpha_mask {
+                        AlphaMode::Mask(cutoff)
+                    } else if is_transparent {
+                        AlphaMode::Mask(0.5)
+                    } else {
+                        AlphaMode::Opaque
+                    };
+
+                    let cull_mode = if is_double_sided {
+                        None
+                    } else {
+                        Some(bevy::render::render_resource::Face::Back)
+                    };
 
                     let mat = materials.add(StandardMaterial {
-                        base_color_texture: Some(asset_server.load(&def.side_base_texture)),
-                        base_color: if block_id == "oak_leaves" { base_tint } else { Color::WHITE },
-                        alpha_mode,
-                        perceptual_roughness: 0.85,
-                        reflectance: 0.2,
-                        cull_mode,
-                        fog_enabled: true,
-                        ..default()
-                    });
-
-                    commands.spawn((
-                        ChunkMeshEntity { pos: c_pos },
-                        Mesh3d(meshes.add(builder.build())),
-                        MeshMaterial3d(mat),
-                        Transform::IDENTITY,
-                        aabb,
-                    ));
-                }
-            }
-
-            for (block_id, builder) in top_mesh_builders {
-                if let Some(def) = world.block_map.get(&block_id) {
-                    let base_tint = if let Some([r, g, b]) = def.color_tint { Color::srgb(r, g, b) } else { Color::WHITE };
-                    let alpha_mode = if block_id == "oak_leaves" { AlphaMode::Mask(0.5) } else { AlphaMode::Opaque };
-                    let cull_mode = if block_id == "oak_leaves" { None } else { Some(bevy::render::render_resource::Face::Back) };
-
-                    let mat = materials.add(StandardMaterial {
-                        base_color_texture: Some(asset_server.load(&def.top_texture)),
+                        base_color_texture: Some(asset_server.load(resolve_block_texture_path(&def.side_base_texture))),
                         base_color: base_tint,
                         alpha_mode,
-                        perceptual_roughness: 0.85,
-                        reflectance: 0.2,
+                        perceptual_roughness: 0.95,
+                        reflectance: 0.05,
                         cull_mode,
                         fog_enabled: true,
                         ..default()
@@ -330,17 +384,61 @@ pub fn incremental_chunk_mesh_system(
                 }
             }
 
+            // 2. Build Top Mesh
+            for (block_id, builder) in top_mesh_builders {
+                if let Some(def) = world.block_map.get(&block_id) {
+                    let is_leaf = block_id.contains("leaves");
+                    let is_transparent = def.is_transparent.unwrap_or(false) || is_leaf;
+                    let is_double_sided = def.double_sided.unwrap_or(false) || is_leaf;
+                    let top_tint = get_block_tint(def, &block_id);
+
+                    let alpha_mode = if let Some(cutoff) = def.alpha_mask {
+                        AlphaMode::Mask(cutoff)
+                    } else if is_transparent {
+                        AlphaMode::Mask(0.5)
+                    } else {
+                        AlphaMode::Opaque
+                    };
+
+                    let cull_mode = if is_double_sided {
+                        None
+                    } else {
+                        Some(bevy::render::render_resource::Face::Back)
+                    };
+
+                    let mat = materials.add(StandardMaterial {
+                        base_color_texture: Some(asset_server.load(resolve_block_texture_path(&def.top_texture))),
+                        base_color: top_tint,
+                        alpha_mode,
+                        perceptual_roughness: 0.95,
+                        reflectance: 0.05,
+                        cull_mode,
+                        fog_enabled: true,
+                        ..default()
+                    });
+
+                    commands.spawn((
+                        ChunkMeshEntity { pos: c_pos },
+                        Mesh3d(meshes.add(builder.build())),
+                        MeshMaterial3d(mat),
+                        Transform::IDENTITY,
+                        aabb,
+                    ));
+                }
+            }
+
+            // 3. Build Overlay Mesh
             for (block_id, builder) in overlay_mesh_builders {
                 if let Some(def) = world.block_map.get(&block_id) {
                     if let Some(ref overlay_path) = def.side_overlay_texture {
-                        let base_tint = if let Some([r, g, b]) = def.color_tint { Color::srgb(r, g, b) } else { Color::WHITE };
+                        let overlay_tint = get_block_tint(def, &block_id);
                         let mat = materials.add(StandardMaterial {
-                            base_color_texture: Some(asset_server.load(overlay_path)),
-                            base_color: base_tint,
+                            base_color_texture: Some(asset_server.load(resolve_block_texture_path(overlay_path))),
+                            base_color: overlay_tint,
                             alpha_mode: AlphaMode::Mask(0.5),
-                            perceptual_roughness: 0.85,
-                            reflectance: 0.2,
-                            cull_mode: None,
+                            perceptual_roughness: 0.95,
+                            reflectance: 0.05,
+                            cull_mode: Some(bevy::render::render_resource::Face::Back),
                             fog_enabled: true,
                             ..default()
                         });
@@ -365,6 +463,31 @@ pub fn incremental_chunk_mesh_system(
     }
 }
 
+pub fn get_biome_at<'a>(world_x: f32, world_z: f32, biomes: &'a [crate::BiomeDefinition]) -> Option<&'a crate::BiomeDefinition> {
+    if biomes.is_empty() {
+        return None;
+    }
+
+    let temp_noise = (fbm_noise(world_x * 0.0015, world_z * 0.0015) + 1.0) * 0.5;
+    let humid_noise = (fbm_noise((world_x + 8000.0) * 0.0015, (world_z + 8000.0) * 0.0015) + 1.0) * 0.5;
+
+    let mut closest = &biomes[0];
+    let mut min_dist_sq = f32::MAX;
+
+    for biome in biomes {
+        let dt = temp_noise - biome.temperature;
+        let dh = humid_noise - biome.humidity;
+        let dist_sq = dt * dt + dh * dh;
+
+        if dist_sq < min_dist_sq {
+            min_dist_sq = dist_sq;
+            closest = biome;
+        }
+    }
+
+    Some(closest)
+}
+
 pub fn generate_chunk_voxels(
     cx: i32,
     cz: i32,
@@ -379,13 +502,7 @@ pub fn generate_chunk_voxels(
             let world_x = (cx * CHUNK_X as i32) + x as i32;
             let world_z = (cz * CHUNK_Z as i32) + z as i32;
 
-            let temp = simple_noise(world_x as f32 * 0.01, world_z as f32 * 0.01);
-            let selected_biome = if biomes.is_empty() {
-                None
-            } else {
-                let idx = ((temp.abs() * biomes.len() as f32) as usize) % biomes.len();
-                Some(&biomes[idx])
-            };
+            let selected_biome = get_biome_at(world_x as f32, world_z as f32, biomes);
 
             let top_block = selected_biome.map_or(settings.top_block.clone(), |b| b.top_block.clone());
             let variation = selected_biome.map_or(settings.height_variation, |b| b.height_variation);
@@ -534,11 +651,12 @@ pub struct QuadMeshBuilder {
     pub positions: Vec<[f32; 3]>,
     pub normals: Vec<[f32; 3]>,
     pub uvs: Vec<[f32; 2]>,
+    pub colors: Vec<[f32; 4]>,
     pub indices: Vec<u32>,
 }
 
 impl QuadMeshBuilder {
-    pub fn add_quad(&mut self, quad: [[f32; 3]; 4], normal: [f32; 3]) {
+    pub fn add_quad(&mut self, quad: [[f32; 3]; 4], normal: [f32; 3], color: [f32; 4]) {
         let start_idx = self.positions.len() as u32;
         let quad_uvs = [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]];
 
@@ -546,6 +664,7 @@ impl QuadMeshBuilder {
             self.positions.push(*pos);
             self.normals.push(normal);
             self.uvs.push(quad_uvs[i]);
+            self.colors.push(color);
         }
 
         self.indices.extend_from_slice(&[
@@ -563,6 +682,7 @@ impl QuadMeshBuilder {
         mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, self.positions);
         mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals);
         mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, self.uvs);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, self.colors);
         mesh.insert_indices(Indices::U32(self.indices));
         mesh
     }

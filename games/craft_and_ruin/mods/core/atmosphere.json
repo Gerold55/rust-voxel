@@ -1,0 +1,7 @@
+{
+  "day_sky_color": [0.45, 0.70, 1.0],
+  "night_sky_color": [0.02, 0.02, 0.08],
+  "star_color": [1.0, 1.0, 1.0],
+  "fog_start": 48.0,
+  "fog_end": 112.0
+}
